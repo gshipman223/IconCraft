@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/png"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -442,8 +443,16 @@ func (e *Engine) probeWritable(a App) error {
 		return nil
 	}
 	if err := p.WriteProbe(a.Path); err != nil {
-		if errors.Is(err, os.ErrPermission) {
+		// Keep the raw errno in the log: EPERM vs EACCES is the difference
+		// between "App Management" and "you don't own this app".
+		log.Printf("write probe refused for %s (%s): %v", a.Name, a.Path, err)
+		switch classifyWriteRefusal(err) {
+		case writeRefusedAppManagement:
 			return fmt.Errorf("macOS is blocking IconCraft from changing %s (App Management protection). Open System Settings → Privacy & Security → App Management, switch IconCraft on, then try again. Nothing was changed", a.Name)
+		case writeRefusedOwnership:
+			return fmt.Errorf("your Mac account does not have write permission to %s (it is owned by another user or was installed by an installer or the App Store), so App Management cannot fix this. Nothing was changed", a.Name)
+		case writeRefusedReadOnly:
+			return fmt.Errorf("%s is on a read-only volume (for example a disk image). Move it to Applications first. Nothing was changed", a.Name)
 		}
 		return fmt.Errorf("could not write inside %s: %w", a.Name, err)
 	}

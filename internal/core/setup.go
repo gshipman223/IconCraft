@@ -129,7 +129,19 @@ func (e *Engine) CheckAppAccess(ctx context.Context, appID string) (PermissionCh
 			e.recordAppAccess(check)
 			return check, nil
 		}
-		if permissionDenied(err) {
+		class := classifyWriteRefusal(err)
+		if class == writeRefusedOwnership || class == writeRefusedReadOnly {
+			// Not an App Management refusal: this app is root-owned
+			// (App Store / .pkg installs) or on a read-only volume.
+			// Reporting it as "blocked by App Management" would never
+			// clear however often the user toggles the permission.
+			check.Detail = fmt.Sprintf("Could not use %s for the test: it is not writable by your account (%v), which App Management does not control.", a.Name, err)
+			if appID != "" || tested >= 12 {
+				break
+			}
+			continue
+		}
+		if class == writeRefusedAppManagement {
 			check.Status = "blocked"
 			check.Detail = fmt.Sprintf("Test blocked on %s: macOS refused a harmless temporary write inside the app. Turn IconCraft on in System Settings → Privacy & Security → App Management, then check again.", a.Name)
 			e.recordAppAccess(check)
