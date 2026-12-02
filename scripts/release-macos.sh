@@ -70,7 +70,7 @@ codesign --verify --deep --strict --verbose=2 "$APP"
 stage "notarize"
 ditto -c -k --keepParent "$APP" build/IconCraft-notarization.zip
 xcrun notarytool submit build/IconCraft-notarization.zip \
-  --key "$ASC_KEY" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER" --wait
+  --keychain-profile iconcraft --wait
 xcrun stapler staple "$APP"
 xcrun stapler validate "$APP"
 spctl --assess --type execute --verbose=4 "$APP"
@@ -87,7 +87,7 @@ if [[ -f "$DMG" ]]; then
   codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG"
   codesign --verify --verbose=2 "$DMG"
   xcrun notarytool submit "$DMG" \
-    --key "$ASC_KEY" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER" --wait
+    --keychain-profile iconcraft --wait
   xcrun stapler staple "$DMG"
   xcrun stapler validate "$DMG"
   spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG"
